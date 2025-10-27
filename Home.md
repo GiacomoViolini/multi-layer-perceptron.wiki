@@ -17,7 +17,7 @@ The goal of this project is to **compare the performance** of a neural network a
 
 ### Deep Learning
 
-All the deep learning knowledge used in this project was acquired by following:
+All the deep learning knowledge used in this project was acquired from:
 
 - [But what is a neural network? | Deep Learning Chapter 1](https://youtu.be/aircAruvnKk?si=PHU9qHdhoeXiNgWs)
 - [Gradient descent, how neural networks learn | Deep Learning Chapter 2](https://youtu.be/IHZwWFHWa-w?si=wNbGbvr1jdYbdIsI)
@@ -39,7 +39,19 @@ Beneath I attach some notes about the architecture structure and the math that h
 | Hidden | Fully connected | 256 neurons | ReLU |
 | Output | Fully connected | 10 neurons | Softmax |
 
-W1(HIDDENxINPUT), W2(OUTPUTxHIDDEN), b1 (HIDDENx1), b2 (OUTPUTx1), Z1 (HIDDENxN_IMAGES), Z2 (OUTPUTxN_IMAGES), INPUT (INPUT, N_IMAGE)
+- W1(HIDDENxINPUT)
+
+- W2(OUTPUTxHIDDEN)
+
+- b1 (HIDDENx1)
+
+- b2 (OUTPUTx1)
+
+- Z1 (HIDDENxN_IMAGES)
+
+- Z2 (OUTPUTxN_IMAGES)
+
+- INPUT (INPUT, N_IMAGE)
 
 The network uses **ReLU activation** in the hidden layer and **Softmax** for the output classification layer.  
 Loss is computed using **cross-entropy**, and optimization is performed with **gradient descent**.
@@ -51,52 +63,52 @@ I chose 256 for the Hidden Layer since I wanted to accentuate the workload and f
 #### Computation
 ##### 1. Forward Propagation
 
-Z₁ = W₁X + b₁, A₁ = ReLU(Z₁)
+- Z₁ = W₁X + b₁, A₁ = ReLU(Z₁)
 
-Z₂ = W₂A₁ + b₂, A₂ = softmax(Z₂)
+- Z₂ = W₂A₁ + b₂, A₂ = softmax(Z₂)
 
 ---
 
 ##### 2. Loss Function - Cross Entropy
 
-L = -(1/m) Σᵢ yᵢ log(ŷᵢ)
+- L = -(1/m) Σᵢ yᵢ log(ŷᵢ)
 
 ---
 
 ##### 3. Backpropagation
 
-Z2​=W2​A1​+b2​, A2​=softmax(Z2​)
+- Z2​=W2​A1​+b2​, A2​=softmax(Z2​)
 
 Partial derivatives:
 
-dZ2 = A2 − Y
+- dZ2 = A2 − Y
 
-dW2 = (1/m) · dZ2 · A1ᵀ
+- dW2 = (1/m) · dZ2 · A1ᵀ
 
-db2 = (1/m) · Σ dZ2
+- db2 = (1/m) · Σ dZ2
 
-dA1 = W2ᵀ · dZ2
+- dA1 = W2ᵀ · dZ2
 
-dZ1 = dA1 * ReLU′(Z1)
+- dZ1 = dA1 * ReLU′(Z1)
 
-dW1 = (1/m) · dZ1 · Xᵀ
+- dW1 = (1/m) · dZ1 · Xᵀ
 
-db1 = (1/m) · Σ dZ1
+- db1 = (1/m) · Σ dZ1
 
 
 Updates:
 
-W1 = W1 − α · dW1  
-b1 = b1 − α · db1  
+- W1 = W1 − α · dW1  
+- b1 = b1 − α · db1  
 
-W2 = W2 − α · dW2  
-b2 = b2 − α · db2  
+- W2 = W2 − α · dW2  
+- b2 = b2 − α · db2  
 
 ---
 
 ### GPU Programming
 
-All the GPU Programming knowledge used in this project was acquired by following:
+All the GPU Programming knowledge used in this project was acquired from:
 
 - [An Even Easier Introduction to CUDA](https://developer.nvidia.com/blog/even-easier-introduction-cuda/)
 - [CUDA Doc](https://docs.nvidia.com/cuda/index.html)
@@ -127,8 +139,82 @@ There are 5 implementations:
 
 1) Python + NumPy
 2) C
-3) Cuda 
-4) Cuda optimized
-5) Cuda optimized + cuBLAS
+3) CUDA
+4) CUDA optimized
+5) CUDA optimized + cuBLAS
+
+--- 
+
+### Python + NumPy
+The code is straightforward, easy to understand and all the matrix multiplications are handled by NumPy which is highly efficient. 
+
+Resulting in:
+
+Average forward propagation time: 0.179987s
+
+Average backward propagation time: 0.226053s
+
+(Ran 200 iterations)
+
+---
+
+### C
+All the code has been rewritten in C with manual memory management, increasing the lines of code from ~100 (Python) to ~400 (C).
+By how much will a more complicated implementation that manually allocates and deallocates memory improve our performance?
+
+If we train our Neural Network, we obtain:
+
+Average forward propagation time: 13.140208
+
+Average backward propagation time: 6.732860
+
+(Ran 10 iterations)
+
+This results in our code running ~73x slower on forward and ~31x slower on backward.
+Even though the forward step has fewer matrix multiplications than the backward step (two for the forward pass and three for the backward pass), it takes significantly more time because it struggles with the first multiplication:
+W1 (256×41000) × X (41000×784).
+
+---
+
+### CUDA
+
+This is the first version that uses the GPU. It was implemented by “translating” the main functions to run in parallel. This version closely mirrors the C implementation without applying any additional optimizations. In fact, it was developed by optimizing the forward and backward steps individually, along with their corresponding functions in isolation.
+
+In each iteration, the program allocates and deallocates GPU memory (cudaMalloc), copies all data between the host and device (cudaMemcpy), and synchronizes after every kernel call (cudaDeviceSynchronize). These operations introduce significant overhead and will be optimized in the next version.
+
+Is this GPU implementation actually faster than a simple Python script?
+
+Average forward propagation time: 0.048093
+
+Average backward propagation time: 0.078308
+
+(Ran 200 iterations)
+
+This results in our code running ~3.75x faster on forward and ~2.9x faster on backward compared to Python.
+
+---
+
+### CUDA-optimized
+Now the question is how faster can we go.
+
+This version has several improvements:
+- The GPU memory is just allocated before the training and deallocated after
+- There is no cudaMemcpy from host to device and device to host during forward and backward, since the GPU memory is never deallocated, every iteration works with the same GPU addresses
+- The cudaDeviceSynchronize happens only at the end of every step to compute the average times
+
+Average forward propagation time: 0.014491
+
+Average backward propagation time: 0.037879
+
+(Ran 200 iterations)
+
+This results in our code running ~12.4x faster on forward and ~6x faster on backward compared to Python.
+This results in our code running ~3.32x faster on forward and ~2.07x faster on backward compared to the previous version.
+
+### CUDA + cuBLAS
+Can we go faster? If so how?
+
+
+
 
 
