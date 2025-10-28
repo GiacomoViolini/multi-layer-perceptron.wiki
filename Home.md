@@ -212,6 +212,8 @@ Average backward propagation time: 0.037879s
 
 This results in our code running ~12.4x faster on forward and ~6x faster on backward compared to Python and ~3.32x faster on forward and ~2.07x faster on backward compared to the previous version.
 
+---
+
 ### CUDA + cuBLAS
 Can we go faster? If so, how?
 
