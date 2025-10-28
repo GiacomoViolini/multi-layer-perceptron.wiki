@@ -2,7 +2,7 @@
 
 This project implements a **feedforward neural network** from scratch in **Python**, **C**, and **CUDA** to classify handwritten digits from the **MNIST dataset** (or any MNIST-like dataset).
 
-Given the 784 pixels composing the image an output between 0-9 is returned.
+Given the 784 pixels composing the image, an output between 0-9 is returned.
 
 ---
 
@@ -121,7 +121,7 @@ All the GPU Programming knowledge used in this project was acquired from:
 
 #### Theory Summary
 
-When developing with the GPU, the code can be executed by host (CPU) or device (GPU), these two exchange data. 
+When developing with the GPU, the code can be executed by the host (CPU) or the device (GPU), these two exchange data. 
 
 A function executed by the GPU is called kernel. 
 
@@ -129,7 +129,7 @@ The thread is the smallest unit of execution on the GPU. A warp is a group of th
 
 Blocks are the smallest unit of thread coordination exposed to programmers in the CUDA programming model. A thread block is a level of the CUDA programming model below a grid but above a thread. (If blockDim is a multiple of 32, no threads in the warp are idle).
 
-The collection of thread created by the kernel is called grid. This can be one two or three dimensional.
+The collection of threads created by the kernel is called grid. This can be one, two or three dimensional.
 
 ---
 
@@ -174,11 +174,13 @@ This results in our code running ~73x slower on forward and ~31x slower on backw
 Even though the forward step has fewer matrix multiplications than the backward step (two for the forward pass and three for the backward pass), it takes significantly more time because it struggles with the first multiplication:
 W1 (256×41000) × X (41000×784).
 
+Why is it so much slower? NumPy is optimized to work with matrices and takes advantage of parallelism.
+
 ---
 
 ### CUDA
 
-This is the first version that uses the GPU. It was implemented by “translating” the main functions to run in parallel. This version closely mirrors the C implementation without applying any additional optimizations. In fact, it was developed by optimizing the forward and backward steps individually, along with their corresponding functions in isolation.
+This is the first version that uses the GPU. It was implemented by “translating” the main C functions to run in parallel. This version closely mirrors the C implementation without applying any additional optimizations. Yt was developed by optimizing the forward and backward steps individually, along with their corresponding functions in isolation.
 
 In each iteration, the program allocates and deallocates GPU memory (cudaMalloc), copies all data between the host and device (cudaMemcpy), and synchronizes after every kernel call (cudaDeviceSynchronize). These operations introduce significant overhead and will be optimized in the next version.
 
@@ -200,7 +202,7 @@ Now the question is how faster can we go.
 This version has several improvements:
 - The GPU memory is just allocated before the training and deallocated after
 - There is no cudaMemcpy from host to device and device to host during forward and backward, since the GPU memory is never deallocated, every iteration works with the same GPU addresses
-- The cudaDeviceSynchronize happens only at the end of every step to compute the average times
+- The cudaDeviceSynchronize happens only at the end of every step for computing the average times
 
 Average forward propagation time: 0.014491s
 
@@ -208,12 +210,10 @@ Average backward propagation time: 0.037879s
 
 (Ran 200 iterations)
 
-This results in our code running ~12.4x faster on forward and ~6x faster on backward compared to Python.
-
-This results in our code running ~3.32x faster on forward and ~2.07x faster on backward compared to the previous version.
+This results in our code running ~12.4x faster on forward and ~6x faster on backward compared to Python and ~3.32x faster on forward and ~2.07x faster on backward compared to the previous version.
 
 ### CUDA + cuBLAS
-Can we go faster? If so how?
+Can we go faster? If so, how?
 
 Right now, the matrix multiplications are "naive".
 
@@ -243,12 +243,12 @@ const int x = blockIdx.x * BLOCKSIZE + (threadIdx.x / BLOCKSIZE);
 const int y = blockIdx.y * BLOCKSIZE + (threadIdx.x % BLOCKSIZE);
 ```
 
-2) Each thread repeatedly reads from A and B in global memory. To solve this we can switch to "tiling", we can load a "tile" (submatrix) of A and B from global memory to shared memory (one per SM), so warps will access useful data much faster (the benchmarks performed in [this paper](https://arxiv.org/abs/1804.06826) report 750GiB/s of global memory bandwidth, and 12,080GiB/s of shared memory bandwidth).
+2) Each thread repeatedly reads from A and B in global memory. To solve this we can switch to "tiling", we can load a "tile" (submatrix) of A and B from global memory to shared memory (one per SM), so warps will access data much faster (the benchmarks performed in [this paper](https://arxiv.org/abs/1804.06826) report 750GiB/s of global memory bandwidth, and 12,080GiB/s of shared memory bandwidth).
 
-3) Arithmetic intensity can be increased by computing multiple values of C per thread
+3) Arithmetic intensity can be increased by computing multiple values of C per thread.
 
 
-All these optimization and further ones will end up with what cuBLAS implements for matrix multiplication. Going from 309 GFLOPs/s of the naive implementation to 23249.6 GFLOPs/s.
+All these optimization and further ones will end up with what cuBLAS implements for matrix multiplications. Going from 309 GFLOPs/s of the naive implementation to 23249.6 GFLOPs/s.
 
 
 Average forward propagation time: 0.002429s
@@ -257,9 +257,7 @@ Average backward propagation time: 0.000328s
 
 (Ran 200 iterations)
 
-This results in our code running ~74.1x faster on forward and ~689.2x faster on backward compared to Python.
-
-This results in our code running ~6x faster on forward and ~115.5x faster on backward compared to the previous version.
+This results in our code running ~74.1x faster on forward and ~689.2x faster on backward compared to Python and ~6x faster on forward and ~115.5x faster on backward compared to the previous version.
 
 
 
