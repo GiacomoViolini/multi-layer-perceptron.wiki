@@ -164,9 +164,9 @@ By how much will a more complicated implementation that manually allocates and d
 
 If we train our Neural Network, we obtain:
 
-Average forward propagation time: 13.140208
+Average forward propagation time: 13.140208s
 
-Average backward propagation time: 6.732860
+Average backward propagation time: 6.732860s
 
 (Ran 10 iterations)
 
@@ -184,9 +184,9 @@ In each iteration, the program allocates and deallocates GPU memory (cudaMalloc)
 
 Is this GPU implementation actually faster than a simple Python script?
 
-Average forward propagation time: 0.048093
+Average forward propagation time: 0.048093s
 
-Average backward propagation time: 0.078308
+Average backward propagation time: 0.078308s
 
 (Ran 200 iterations)
 
@@ -202,17 +202,70 @@ This version has several improvements:
 - There is no cudaMemcpy from host to device and device to host during forward and backward, since the GPU memory is never deallocated, every iteration works with the same GPU addresses
 - The cudaDeviceSynchronize happens only at the end of every step to compute the average times
 
-Average forward propagation time: 0.014491
+Average forward propagation time: 0.014491s
 
-Average backward propagation time: 0.037879
+Average backward propagation time: 0.037879s
 
 (Ran 200 iterations)
 
 This results in our code running ~12.4x faster on forward and ~6x faster on backward compared to Python.
+
 This results in our code running ~3.32x faster on forward and ~2.07x faster on backward compared to the previous version.
 
 ### CUDA + cuBLAS
 Can we go faster? If so how?
+
+Right now, the matrix multiplications are "naive".
+
+```
+__global__ void naive_matmul_kernel(float *A, float *B, float *C, int m, int n, int k)
+{
+    int row = blockIdx.y * blockDim.y + threadIdx.y;
+    int col = blockIdx.x * blockDim.x + threadIdx.x;
+    if (row < m && col < k)
+    {
+        float sum = 0.0;
+        for (int l = 0; l < n; l++)
+        {
+            sum += A[row * n + l] * B[l * k + col];
+        }
+        C[row * k + col] = sum;
+    }
+}
+```
+
+The main problems are:
+
+1) CUDA’s memory is fastest when threads in a warp access consecutive memory locations. Right now, this is the case for rows but not for columns. If we slightly change our implementation by accessing consecutive columns we achieve a performance boost from 309.0 GFLOPs/s (Giga Floating Point Operations per Second) to 1986.5 GFLOP/s.
+
+```
+const int x = blockIdx.x * BLOCKSIZE + (threadIdx.x / BLOCKSIZE);
+const int y = blockIdx.y * BLOCKSIZE + (threadIdx.x % BLOCKSIZE);
+```
+
+2) Each thread repeatedly reads from A and B in global memory. To solve this we can switch to "tiling", we can load a "tile" (submatrix) of A and B from global memory to shared memory (one per SM), so warps will access useful data much faster (the benchmarks performed in [this paper](https://arxiv.org/abs/1804.06826) report 750GiB/s of global memory bandwidth, and 12,080GiB/s of shared memory bandwidth).
+
+3) Arithmetic intensity can be increased by computing multiple values of C per thread
+
+
+All these optimization and further ones will end up with what cuBLAS implements for matrix multiplication. Going from 309 GFLOPs/s of the naive implementation to 23249.6 GFLOPs/s.
+
+
+Average forward propagation time: 0.002429s
+
+Average backward propagation time: 0.000328s
+
+(Ran 200 iterations)
+
+This results in our code running ~74.1x faster on forward and ~689.2x faster on backward compared to Python.
+
+This results in our code running ~6x faster on forward and ~115.5x faster on backward compared to the previous version.
+
+
+
+
+
+
 
 
 
