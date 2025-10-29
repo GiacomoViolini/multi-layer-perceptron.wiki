@@ -180,7 +180,7 @@ Why is it so much slower? NumPy is optimized to work with matrices and takes adv
 
 ### CUDA
 
-This is the first version that uses the GPU. It was implemented by “translating” the main C functions to run in parallel. This version closely mirrors the C implementation without applying any additional optimizations. Yt was developed by optimizing the forward and backward steps individually, along with their corresponding functions in isolation.
+This is the first version that uses the GPU. It was implemented by “translating” the main C functions to run in parallel. This version closely mirrors the C implementation without applying any additional optimizations. It was developed by optimizing the forward and backward steps individually, along with their corresponding functions in isolation.
 
 In each iteration, the program allocates and deallocates GPU memory (cudaMalloc), copies all data between the host and device (cudaMemcpy), and synchronizes after every kernel call (cudaDeviceSynchronize). These operations introduce significant overhead and will be optimized in the next version.
 
